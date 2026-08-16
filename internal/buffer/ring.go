@@ -92,6 +92,11 @@ func (r *Ring) Total() int {
 
 // Drain removes every pending item and hands the batch to the caller. The
 // returned batch is nil when nothing was pending.
+//
+// The returned slice owns its backing array: after Drain the ring allocates a
+// fresh backing array, so subsequent Push/Drain batches can never alias the
+// one handed to the caller. That lets a worker deliver this batch out from
+// under the lock without a producer's next batch silently overwriting it.
 func (r *Ring) Drain() []Item {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -99,7 +104,7 @@ func (r *Ring) Drain() []Item {
 		return nil
 	}
 	out := r.buf
-	r.buf = r.buf[:0]
+	r.buf = make([]Item, 0, r.cap)
 	return out
 }
 
