@@ -41,25 +41,26 @@ func (b *Bucket) Limit() int { return b.limit }
 // Allow charges n units against the bucket and reports whether the charge
 // fit inside the remaining quota. A charge that does not fit is rejected as
 // a whole, partial admission is never performed.
+//
+// The read-check-update is performed under a single critical section: the
+// quota check must see the same used counter that the subsequent write
+// mutates, otherwise concurrent senders each snapshot a stale used value,
+// all pass the limit check, and clobber one another's write — admitting
+// past the quota and losing accounting.
 func (b *Bucket) Allow(n int) bool {
 	if n <= 0 {
 		return false
 	}
 
 	b.mu.Lock()
-	used := b.used
-	b.mu.Unlock()
+	defer b.mu.Unlock()
 
-	if used+n > b.limit {
-		b.mu.Lock()
+	if b.used+n > b.limit {
 		b.denied++
-		b.mu.Unlock()
 		return false
 	}
 
-	b.mu.Lock()
-	b.used = used + n
-	b.mu.Unlock()
+	b.used += n
 	return true
 }
 
