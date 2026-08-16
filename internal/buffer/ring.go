@@ -98,7 +98,8 @@ func (r *Ring) Drain() []Item {
 	if len(r.buf) == 0 {
 		return nil
 	}
-	out := r.buf
+	out := make([]Item, len(r.buf))
+	copy(out, r.buf)
 	r.buf = r.buf[:0]
 	return out
 }
