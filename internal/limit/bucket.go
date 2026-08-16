@@ -47,19 +47,14 @@ func (b *Bucket) Allow(n int) bool {
 	}
 
 	b.mu.Lock()
-	used := b.used
-	b.mu.Unlock()
+	defer b.mu.Unlock()
 
-	if used+n > b.limit {
-		b.mu.Lock()
+	if b.used+n > b.limit {
 		b.denied++
-		b.mu.Unlock()
 		return false
 	}
 
-	b.mu.Lock()
-	b.used = used + n
-	b.mu.Unlock()
+	b.used += n
 	return true
 }
 
